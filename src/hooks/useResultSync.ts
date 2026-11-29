@@ -13,6 +13,14 @@ import {
   type PlayResultPayload,
 } from "@/lib/results-api";
 
+export interface LocalAggregate {
+  played: number;
+  won: number;
+  currentStreak: number;
+  bestStreak: number;
+  lastPlayedDate?: string;
+}
+
 interface LocalDailyStats {
   played: number;
   won: number;
@@ -32,9 +40,13 @@ interface LocalDailyStats {
  *
  * Guests never touch the API — their stats stay local, as before.
  */
-export function useResultSync(game: GameKind, localDaily?: LocalDailyStats) {
+export function useResultSync(
+  game: GameKind,
+  localDaily?: LocalDailyStats,
+  localEndless?: LocalAggregate
+) {
   const { user, loading } = useAuth();
-  const [serverStats, setServerStats] = useState<GameStats | null>(null);
+  const [serverStats, setServerStats] = useState<{ daily: GameStats; endless: GameStats } | null>(null);
   const userKey = user?.id ?? "";
   const seededRef = useRef(false);
 
@@ -50,13 +62,8 @@ export function useResultSync(game: GameKind, localDaily?: LocalDailyStats) {
       try {
         await drainResultQueue();
         let stats = await fetchGameStats(game);
-        const needsSeed =
-          !seededRef.current &&
-          localDaily !== undefined &&
-          localDaily.played > 0 &&
-          stats.daily.played === 0;
-        if (needsSeed) {
-          const seeded = await recordGameResult(
+        if (!seededRef.current && localDaily && localDaily.played > 0 && stats.daily.played === 0) {
+          stats = await recordGameResult(
             buildLegacySeedPayload({
               game,
               mode: "daily",
@@ -67,10 +74,21 @@ export function useResultSync(game: GameKind, localDaily?: LocalDailyStats) {
               lastPlayedDate: localDaily.lastPlayedDate,
             })
           );
-          seededRef.current = true;
-          stats = seeded;
         }
-        if (alive) setServerStats(stats.daily);
+        if (localEndless && localEndless.played > 0 && stats.endless.played === 0) {
+          stats = await recordGameResult(
+            buildLegacySeedPayload({
+              game,
+              mode: "endless",
+              played: localEndless.played,
+              won: localEndless.won,
+              bestStreak: localEndless.bestStreak,
+              currentStreak: localEndless.currentStreak,
+            })
+          );
+        }
+        seededRef.current = true;
+        if (alive) setServerStats(stats);
       } catch {
         // Offline or a bad response: keep showing local stats, retry next mount.
       }
@@ -89,7 +107,7 @@ export function useResultSync(game: GameKind, localDaily?: LocalDailyStats) {
       if (!userKey) return;
       try {
         const stats = await recordGameResult(payload);
-        setServerStats(stats.daily);
+        setServerStats(stats);
       } catch {
         enqueueResult(payload);
       }
@@ -97,5 +115,9 @@ export function useResultSync(game: GameKind, localDaily?: LocalDailyStats) {
     [userKey]
   );
 
-  return { serverDaily: serverStats, record };
+  return {
+    serverDaily: serverStats?.daily ?? null,
+    serverEndless: serverStats?.endless ?? null,
+    record,
+  };
 }

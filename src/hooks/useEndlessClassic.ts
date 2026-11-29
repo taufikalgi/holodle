@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import {
   filterTalentsByBranch,
   type Talent,
@@ -8,6 +8,8 @@ import {
 } from "@/lib/talents";
 import { applyClassicGuess, deriveGameStatus, isStoredClassicGuess } from "@/lib/game-status";
 import { useLocalStorageState } from "@/hooks/useLocalStorageState";
+import { useResultSync } from "@/hooks/useResultSync";
+import { buildPlayPayload } from "@/lib/results-api";
 
 export const MAX_GUESSES = 6;
 
@@ -87,6 +89,28 @@ export function useEndlessClassic(
     getInitialState(pool),
     isValidEndlessState
   );
+  const { serverEndless, record: recordResult } = useResultSync("classic", undefined, {
+    played: state.stats.totalPlayed,
+    won: state.stats.totalWon,
+    currentStreak: state.stats.streak,
+    bestStreak: state.stats.bestStreak,
+  });
+
+  const hydratedRef = useRef(false);
+  useEffect(() => {
+    if (!serverEndless || hydratedRef.current) return;
+    hydratedRef.current = true;
+    setState((prev) => ({
+      ...prev,
+      stats: {
+        streak: serverEndless.current_streak,
+        bestStreak: serverEndless.best_streak,
+        totalPlayed: serverEndless.played,
+        totalWon: serverEndless.won,
+      },
+    }));
+  }, [serverEndless, setState]);
+
 
   const { current } = state;
   const status = deriveGameStatus({
@@ -104,6 +128,17 @@ export function useEndlessClassic(
       const transition = applyClassicGuess(current.guesses, talent, current.answer, MAX_GUESSES);
       if (!transition) return false;
       const { guesses: newGuesses, gameOver, won } = transition;
+      if (gameOver) {
+        void recordResult(
+          buildPlayPayload({
+            game: "classic",
+            mode: "endless",
+            won,
+            guessesUsed: newGuesses.length,
+            streak: won ? state.stats.streak + 1 : state.stats.streak,
+          })
+        );
+      }
 
       setState((prev) => ({
         ...prev,
@@ -122,7 +157,7 @@ export function useEndlessClassic(
       }));
       return true;
     },
-    [current, setState]
+    [current, setState, recordResult, state.stats.streak]
   );
 
   function nextRound() {
