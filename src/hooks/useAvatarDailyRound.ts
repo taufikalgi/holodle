@@ -14,6 +14,8 @@ import {
 } from "@/components/avatar/types";
 import type { DailyStreakStats } from "@/lib/daily-streak";
 import { useDailyStreak } from "@/hooks/useDailyStreak";
+import { useResultSync } from "@/hooks/useResultSync";
+import { buildPlayPayload } from "@/lib/results-api";
 
 export const MAX_GUESSES = 5;
 const ROUND_KEY = "holodle-avatar-round";
@@ -36,6 +38,13 @@ export function useAvatarDailyRound() {
   );
   const { stats, streakResetToast, dismissStreakResetPopup, recordDailyGameOver } =
     useDailyStreak(STATS_KEY, emptyStats);
+  const { serverDaily, record: recordResult } = useResultSync("avatar", {
+    played: stats.totalPlayed,
+    won: stats.totalWon,
+    currentStreak: stats.streak,
+    bestStreak: stats.bestStreak,
+    lastPlayedDate: stats.lastPlayedDate,
+  });
   const [roundStatus, setRoundStatus] = useState<RoundStatus>(state.talent ? "ready" : "loading");
   const [roundError, setRoundError] = useState("");
   const hasStoredRound = Boolean(state.talent);
@@ -126,11 +135,21 @@ export function useAvatarDailyRound() {
       if (gameOver) {
         const today = getDateString();
         recordDailyGameOver(today, correct);
+        void recordResult(
+          buildPlayPayload({
+            game: "avatar",
+            mode: "daily",
+            won: correct,
+            guessesUsed: newGuesses.length,
+            streak: stats.streak,
+            challengeDate: today,
+          })
+        );
         emitAppEvent("holodle:game-over", { mode: "avatar", won: correct, date: today });
       }
       return true;
     },
-    [state, setState, recordDailyGameOver]
+    [state, setState, recordDailyGameOver, recordResult, stats.streak]
   );
 
   return {
@@ -140,7 +159,15 @@ export function useAvatarDailyRound() {
     roundError: resolvedRoundError,
     searchPool,
     guessesLeft,
-    stats,
+    stats: serverDaily
+      ? {
+          streak: serverDaily.current_streak,
+          bestStreak: serverDaily.best_streak,
+          totalPlayed: serverDaily.played,
+          totalWon: serverDaily.won,
+          lastPlayedDate: serverDaily.last_played_date,
+        }
+      : stats,
     streakResetToast,
     dismissStreakResetPopup,
     retry,
