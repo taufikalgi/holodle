@@ -1,5 +1,6 @@
 import { authedJson } from "./api-client";
 import { ApiError } from "./errors";
+import { buildAnswerBody } from "./http-contract-bodies";
 import {
   buildTalentDeletePayload,
   type AdminTalent,
@@ -54,7 +55,7 @@ export async function submitSessionGuess(
     withIdempotency({
       method: "POST",
       credentials: "include",
-      body: JSON.stringify({ talent_id: talentId, expected_version: expectedVersion }),
+      body: JSON.stringify(buildAnswerBody(talentId, expectedVersion)),
     })
   );
   if (!data) throw new ApiError("invalid session guess payload", 500);

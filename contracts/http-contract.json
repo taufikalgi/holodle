@@ -1,0 +1,46 @@
+{
+  "_comment": "Client/server request contract. Each entry is asserted twice: the Go test compares the struct's json + binding:required tags against it, and the frontend check compares its request builders against it. Adding a required field on one side without updating this file fails that side's CI.",
+  "version": 1,
+  "endpoints": [
+    {
+      "method": "POST",
+      "path": "/api/v1/game-session/{id}/answer",
+      "struct": "GameAnswerRequest",
+      "required": {
+        "talent_id": "string",
+        "expected_version": "number"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/holosong/quiz/session/{id}/guess",
+      "struct": "HolosongQuizGuessRequest",
+      "required": {
+        "song_id": "string",
+        "expected_version": "number"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/results",
+      "struct": "RecordGameResultRequest",
+      "required": {
+        "game": "string",
+        "mode": "string"
+      },
+      "optional": {
+        "challenge_date": "string",
+        "won": "boolean",
+        "guesses_used": "number",
+        "streak": "number",
+        "score": "number",
+        "source": "string",
+        "played": "number",
+        "won_count": "number",
+        "best_streak": "number",
+        "current_streak": "number",
+        "last_played_date": "string"
+      }
+    }
+  ]
+}
