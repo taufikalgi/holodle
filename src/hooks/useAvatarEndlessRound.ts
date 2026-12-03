@@ -5,6 +5,7 @@ import type { Talent } from "@/lib/talents";
 import { deriveAvatarStatus } from "@/lib/game-status";
 import { useLocalStorageState } from "@/hooks/useLocalStorageState";
 import { useResultSync } from "@/hooks/useResultSync";
+import { applyEndlessRun } from "@/lib/endless-progress";
 import { buildPlayPayload } from "@/lib/results-api";
 import { useAvatarTalentPool } from "@/hooks/useAvatarTalentPool";
 import {
@@ -140,15 +141,8 @@ export function useAvatarEndlessRound() {
         );
         setPersisted((prev) => ({
           ...prev,
-          stats: {
-            streak: correct ? prev.stats.streak + 1 : 0,
-            bestStreak: correct
-              ? Math.max(prev.stats.bestStreak, prev.stats.streak + 1)
-              : prev.stats.bestStreak,
-            totalPlayed: prev.stats.totalPlayed + 1,
-            totalWon: correct ? prev.stats.totalWon + 1 : prev.stats.totalWon,
-          },
-          lastRunStreak: correct ? prev.stats.streak + 1 : prev.stats.streak,
+          stats: applyEndlessRun(prev.stats, correct).stats,
+          lastRunStreak: applyEndlessRun(prev.stats, correct).runStreak,
         }));
       }
       return true;
