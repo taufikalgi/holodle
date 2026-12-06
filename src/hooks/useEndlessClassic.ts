@@ -9,6 +9,7 @@ import {
 import { applyClassicGuess, deriveGameStatus, isStoredClassicGuess } from "@/lib/game-status";
 import { useLocalStorageState } from "@/hooks/useLocalStorageState";
 import { useResultSync } from "@/hooks/useResultSync";
+import { applyEndlessRun } from "@/lib/endless-progress";
 import { buildPlayPayload } from "@/lib/results-api";
 
 export const MAX_GUESSES = 6;
@@ -144,16 +145,7 @@ export function useEndlessClassic(
         ...prev,
         current: { ...prev.current, guesses: newGuesses, gameOver, won },
         lastRunStreak: gameOver ? (won ? prev.stats.streak + 1 : prev.stats.streak) : prev.lastRunStreak,
-        stats: gameOver
-          ? {
-              streak: won ? prev.stats.streak + 1 : 0,
-              bestStreak: won
-                ? Math.max(prev.stats.bestStreak, prev.stats.streak + 1)
-                : prev.stats.bestStreak,
-              totalPlayed: prev.stats.totalPlayed + 1,
-              totalWon: prev.stats.totalWon + (won ? 1 : 0),
-            }
-          : prev.stats,
+        stats: gameOver ? applyEndlessRun(prev.stats, won).stats : prev.stats,
       }));
       return true;
     },
