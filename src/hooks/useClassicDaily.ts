@@ -13,6 +13,8 @@ import { emitAppEvent } from "@/lib/events";
 import { useLocalStorageState } from "@/hooks/useLocalStorageState";
 import type { DailyStreakStats } from "@/lib/daily-streak";
 import { useDailyStreak } from "@/hooks/useDailyStreak";
+import { useResultSync } from "@/hooks/useResultSync";
+import { buildPlayPayload } from "@/lib/results-api";
 
 export const MAX_GUESSES = 6;
 const STORAGE_KEY = "holodle-classic-state";
@@ -47,6 +49,13 @@ export function useClassicDaily() {
   const [state, setState] = useLocalStorageState<GameState>(STORAGE_KEY, emptyState, isValidGameState);
   const { stats, streakResetToast, dismissStreakResetPopup, recordDailyGameOver } =
     useDailyStreak(STATS_STORAGE_KEY, emptyStats);
+  const { serverDaily, record: recordResult } = useResultSync("classic", {
+    played: stats.totalPlayed,
+    won: stats.totalWon,
+    currentStreak: stats.streak,
+    bestStreak: stats.bestStreak,
+    lastPlayedDate: stats.lastPlayedDate,
+  });
   const { talents, loading: talentsLoading, error: talentsError } = useTalents();
   const todayAnswer = talents ? getTalentOfTheDay(talents) : null;
   const status = deriveGameStatus({
@@ -68,11 +77,21 @@ export function useClassicDaily() {
       if (transition.gameOver) {
         const today = getDateString();
         recordDailyGameOver(today, transition.won);
+        void recordResult(
+          buildPlayPayload({
+            game: "classic",
+            mode: "daily",
+            won: transition.won,
+            guessesUsed: newState.guesses.length,
+            streak: stats.streak,
+            challengeDate: today,
+          })
+        );
         emitAppEvent("holodle:game-over", { mode: "classic", won: transition.won, date: today });
       }
       return true;
     },
-    [state, todayAnswer, setState, recordDailyGameOver]
+    [state, todayAnswer, setState, recordDailyGameOver, recordResult, stats.streak]
   );
 
   return {
@@ -82,7 +101,15 @@ export function useClassicDaily() {
     status,
     talentsError,
     guessesLeft,
-    stats,
+    stats: serverDaily
+      ? {
+          streak: serverDaily.current_streak,
+          bestStreak: serverDaily.best_streak,
+          totalPlayed: serverDaily.played,
+          totalWon: serverDaily.won,
+          lastPlayedDate: serverDaily.last_played_date,
+        }
+      : stats,
     streakResetToast,
     dismissStreakResetPopup,
     makeGuess,

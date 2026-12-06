@@ -1,5 +1,6 @@
 import { authedJson, publicJson } from "./api-client";
 import { ApiError } from "./errors";
+import { buildQuizGuessBody } from "./http-contract-bodies";
 import type { HolosongSong } from "./holosong-api";
 
 export type HolosongQuizMode = "daily" | "endless";
@@ -140,7 +141,7 @@ export async function submitHolosongQuizGuess(
     {
       method: "POST",
       body: JSON.stringify({
-        song_id: songId,
+        ...buildQuizGuessBody(songId, expectedVersion),
         expected_version: expectedVersion,
       }),
     }

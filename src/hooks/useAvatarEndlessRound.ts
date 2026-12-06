@@ -4,6 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Talent } from "@/lib/talents";
 import { deriveAvatarStatus } from "@/lib/game-status";
 import { useLocalStorageState } from "@/hooks/useLocalStorageState";
+import { useResultSync } from "@/hooks/useResultSync";
+import { applyEndlessRun } from "@/lib/endless-progress";
+import { buildPlayPayload } from "@/lib/results-api";
 import { useAvatarTalentPool } from "@/hooks/useAvatarTalentPool";
 import {
   fetchAvatarAreas,
@@ -39,6 +42,26 @@ export function useAvatarEndlessRound() {
     emptyPersisted,
     isValidEndlessPersisted
   );
+  const { serverEndless, record: recordResult } = useResultSync("avatar", undefined, {
+    played: persisted.stats.totalPlayed,
+    won: persisted.stats.totalWon,
+    currentStreak: persisted.stats.streak,
+    bestStreak: persisted.stats.bestStreak,
+  });
+  const hydratedRef = useRef(false);
+  useEffect(() => {
+    if (!serverEndless || hydratedRef.current) return;
+    hydratedRef.current = true;
+    setPersisted((prev) => ({
+      ...prev,
+      stats: {
+        streak: serverEndless.current_streak,
+        bestStreak: serverEndless.best_streak,
+        totalPlayed: serverEndless.played,
+        totalWon: serverEndless.won,
+      },
+    }));
+  }, [serverEndless, setPersisted]);
   const [roundStatus, setRoundStatus] = useState<RoundStatus>(
     roundState.round ? "ready" : "loading"
   );
@@ -107,22 +130,24 @@ export function useAvatarEndlessRound() {
       const gameOver = correct || newGuesses.length >= MAX_GUESSES;
       setRoundState({ ...roundState, guesses: newGuesses, gameOver, won: correct });
       if (gameOver) {
+        void recordResult(
+          buildPlayPayload({
+            game: "avatar",
+            mode: "endless",
+            won: correct,
+            guessesUsed: newGuesses.length,
+            streak: correct ? persisted.stats.streak + 1 : persisted.stats.streak,
+          })
+        );
         setPersisted((prev) => ({
           ...prev,
-          stats: {
-            streak: correct ? prev.stats.streak + 1 : 0,
-            bestStreak: correct
-              ? Math.max(prev.stats.bestStreak, prev.stats.streak + 1)
-              : prev.stats.bestStreak,
-            totalPlayed: prev.stats.totalPlayed + 1,
-            totalWon: correct ? prev.stats.totalWon + 1 : prev.stats.totalWon,
-          },
-          lastRunStreak: correct ? prev.stats.streak + 1 : prev.stats.streak,
+          stats: applyEndlessRun(prev.stats, correct).stats,
+          lastRunStreak: applyEndlessRun(prev.stats, correct).runStreak,
         }));
       }
       return true;
     },
-    [roundState, setRoundState, setPersisted]
+    [roundState, setRoundState, setPersisted, recordResult, persisted.stats.streak]
   );
 
   const nextRound = useCallback(async () => {
