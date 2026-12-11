@@ -17,9 +17,9 @@ const authOrigin = (() => {
   }
 })();
 
-const connectSrc = ["'self'", apiOrigin, authOrigin, "https://audio-ssl.itunes.apple.com"]
-  .filter(Boolean)
-  .join(" ");
+const connectSrc = Array.from(
+  new Set(["'self'", apiOrigin, authOrigin, "https://audio-ssl.itunes.apple.com"].filter(Boolean))
+).join(" ");
 
 // next/image renders through /_next/image, so the browser only talks to 'self';
 // the iTunes preview audio is fetched directly by the player.
@@ -39,6 +39,9 @@ const contentSecurityPolicy = [
 ].join("; ");
 
 const securityHeaders = [
+  ...(process.env.NODE_ENV === "production"
+    ? [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }]
+    : []),
   { key: "Content-Security-Policy", value: contentSecurityPolicy },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -47,6 +50,7 @@ const securityHeaders = [
 ];
 
 const nextConfig = {
+  poweredByHeader: false,
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
