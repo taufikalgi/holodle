@@ -105,10 +105,32 @@ jobs:
           ssh-private-key: ${{ secrets.SSH_KEY }}
 
       - name: Add host to known hosts
+        env:
+          SSH_HOST: ${{ secrets.HOST }}
+          SSH_HOST_FINGERPRINT: ${{ secrets.SSH_HOST_FINGERPRINT }}
         run: |
+          set -euo pipefail
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
-          ssh-keyscan -H "${{ secrets.HOST }}" >> ~/.ssh/known_hosts
+          expected="$(printf '%s' "$SSH_HOST_FINGERPRINT" | tr -d '\r"')"
+          [ -n "$expected" ] || {
+            echo "::error::SSH_HOST_FINGERPRINT secret is not set"
+            exit 1
+          }
+          keyscan="$(ssh-keyscan -H "$SSH_HOST" 2>/dev/null)"
+          [ -n "$keyscan" ] || {
+            echo "::error::ssh-keyscan returned no host keys for $SSH_HOST"
+            exit 1
+          }
+          tmp="$(mktemp)"
+          printf '%s\n' "$keyscan" > "$tmp"
+          actual="$(ssh-keygen -lf "$tmp" | awk '{print $2}')"
+          rm -f "$tmp"
+          if ! printf '%s\n' "$actual" | grep -Fxq "$expected"; then
+            echo "::error::host key fingerprint mismatch for $SSH_HOST"
+            exit 1
+          fi
+          printf '%s\n' "$keyscan" >> ~/.ssh/known_hosts
 
       - name: Upload deploy files
         run: |
