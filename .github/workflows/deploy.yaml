@@ -57,7 +57,7 @@ jobs:
       DEPLOY_PATH: ${{ github.ref_name == 'master' && secrets.PROD_DEPLOY_PATH || secrets.STAGING_DEPLOY_PATH }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       - name: Resolve image digest
         env:
