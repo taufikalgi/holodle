@@ -11,6 +11,7 @@ A collection of daily and endless guessing games for Hololive talents and songs.
 - [Categories](#categories)
 - [Data](#data)
 - [Build for Production](#build-for-production)
+- [Deployment](#deployment)
 - [License](#license)
 - [Disclaimer](#disclaimer)
 - [Contributing](#contributing)
@@ -68,6 +69,10 @@ Talents and songs are loaded from the backend API. Admin users manage them at `/
 pnpm build
 pnpm start
 ```
+
+## Deployment
+
+See [docs/deployment.md](docs/deployment.md) for the blue/green deploy flow, and the workspace [shared deployment runbook](../readme/DEPLOYMENT.md).
 
 ## License
 
