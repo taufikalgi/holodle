@@ -74,6 +74,8 @@ pnpm start
 
 See [docs/deployment.md](docs/deployment.md) for the blue/green deploy flow, and the workspace [shared deployment runbook](../readme/DEPLOYMENT.md).
 
+See [impldocs/README.md](impldocs/README.md) for implementation notes and plans.
+
 ## License
 
 Source code is licensed under the [MIT License](LICENSE).

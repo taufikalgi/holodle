@@ -12,6 +12,7 @@ The Node version is pinned in `.nvmrc`, and the pnpm version in `package.json`. 
 - Stack and versions: Next.js 16.4.6, React ^19.2.4, TypeScript ^5, Tailwind CSS ^3.4.1; Node 24.22.3 (`.nvmrc`), pnpm 10.30.3 (`packageManager`).
 - Deviations: the integration branch is `master` (not `main`), and `dev` is a long-lived staging branch; `.github/workflows/deploy.yaml` deploys on pushes to `master` (production) and `dev` (staging).
 - Local skills: none in this repository.
+- Implementation notes: follow [`../readme/IMPLEMENTATION_NOTES.md`](../readme/IMPLEMENTATION_NOTES.md); non-trivial changes update their `impldocs/` note and index in the same branch and pull request.
 
 ## Setup
 
