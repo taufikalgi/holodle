@@ -4,6 +4,7 @@ A collection of daily and endless guessing games for Hololive talents and songs.
 
 ## Table of Contents
 
+- [Status](#status)
 - [Tech Stack](#tech-stack)
 - [Getting Started](#getting-started)
 - [Game Modes](#game-modes)
@@ -15,6 +16,15 @@ A collection of daily and endless guessing games for Hololive talents and songs.
 - [License](#license)
 - [Disclaimer](#disclaimer)
 - [Contributing](#contributing)
+
+## Status
+
+| Environment | Status | URL |
+| --- | --- | --- |
+| Staging (`dev`) | ![staging](https://img.shields.io/website?url=https%3A%2F%2Fdev-holodle.taufikalgi.dev&label=staging) | <https://dev-holodle.taufikalgi.dev> |
+| Production | ![production](https://img.shields.io/website?url=https%3A%2F%2Fholodle.xyz&label=production) | <https://holodle.xyz> |
+
+Test coverage: **65.1%** of lines/statements (`node scripts/run-checks.mjs` under `c8`, 2027-01-01).
 
 ## Tech Stack
 
