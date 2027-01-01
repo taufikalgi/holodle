@@ -1,0 +1,39 @@
+name: Promotion changelog
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [master]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  changelog:
+    if: github.event.pull_request.head.ref == 'dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - name: Update promotion PR with changelog
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          git fetch -q origin "$BASE_SHA" "$HEAD_SHA"
+          since="$(git show -s --format=%cI "$BASE_SHA")"
+          notes="$(git log --no-merges --format='- %s' --since="$since" "$BASE_SHA..$HEAD_SHA" | head -20)"
+          if [ -z "$notes" ]; then
+            notes="- No new commits."
+          fi
+          marker="<!-- promotion-changelog -->"
+          body="$(gh pr view "$PR_NUMBER" --json body -q .body)"
+          clean="${body%%$marker}"
+          printf '%s\n\n%s\n## Changelog\n\n%s\n' "${clean%"${clean##*[![:space:]]}"}" "$marker" "$notes" > /tmp/pr-body.md
+          gh pr edit "$PR_NUMBER" --body-file /tmp/pr-body.md

@@ -1,0 +1,72 @@
+name: Coverage badge
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: coverage-badge
+  cancel-in-progress: true
+
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:coverage
+      - name: Update badges branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          percent="$(node -p 'require("./coverage/coverage-summary.json").total.lines.pct')"
+          mkdir -p /tmp/badge
+          python3 - "$percent" <<'PY'
+          import pathlib, sys
+          pct = float(sys.argv[1])
+          value = f"{pct:.1f}%"
+          color = "#e05d44" if pct < 50 else "#fe7d37" if pct < 60 else "#dfb317" if pct < 70 else "#a4a61a" if pct < 80 else "#97ca00"
+          label = "coverage"
+          lw, vw = 64, 52
+          width = lw + vw
+          svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="20" role="img" aria-label="{label}: {value}">
+            <title>{label}: {value}</title>
+            <linearGradient id="s" x2="0" y2="100%">
+              <stop offset="0" stop-color="#bbb" stop-opacity=".1"/>
+              <stop offset="1" stop-opacity=".1"/>
+            </linearGradient>
+            <clipPath id="r"><rect width="{width}" height="20" rx="3" fill="#fff"/></clipPath>
+            <g clip-path="url(#r)">
+              <rect width="{lw}" height="20" fill="#555"/>
+              <rect x="{lw}" width="{vw}" height="20" fill="{color}"/>
+              <rect width="{width}" height="20" fill="url(#s)"/>
+            </g>
+            <g fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="11">
+              <text x="{lw/2:.1f}" y="15" fill="#010101" fill-opacity=".3">{label}</text>
+              <text x="{lw/2:.1f}" y="14">{label}</text>
+              <text x="{lw + vw/2:.1f}" y="15" fill="#010101" fill-opacity=".3">{value}</text>
+              <text x="{lw + vw/2:.1f}" y="14">{value}</text>
+            </g>
+          </svg>
+          '''
+          pathlib.Path("/tmp/badge/coverage.svg").write_text(svg)
+          PY
+          cd /tmp/badge
+          git init -q
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -b badges
+          git add coverage.svg
+          git commit -q -m "chore: update coverage badge"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" badges
