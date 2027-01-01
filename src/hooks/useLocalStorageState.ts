@@ -1,32 +1,38 @@
 "use client";
 
-import { useState, useEffect, useRef, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 
 export function useLocalStorageState<T>(
   key: string,
   defaultValue: T,
   validate?: (data: unknown) => data is T
-): [T, Dispatch<SetStateAction<T>>] {
-  const [state, setState] = useState<T>(() => {
-    if (typeof window === "undefined") return defaultValue;
+): [T, Dispatch<SetStateAction<T>>, boolean] {
+  const [state, setState] = useState<T>(defaultValue);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const defaultValueRef = useRef(defaultValue);
+  const validateRef = useRef(validate);
+  const hydrated = loadedKey === key;
+
+  useEffect(() => {
+    let next = defaultValueRef.current;
     try {
       const saved = localStorage.getItem(key);
       if (saved) {
         const parsed = JSON.parse(saved) as T;
-        if (!validate || validate(parsed)) return parsed;
+        if (!validateRef.current || validateRef.current(parsed)) next = parsed;
       }
     } catch {}
-    return defaultValue;
-  });
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate persisted state after mount so the server and first client render match
+    setState(next);
+    setLoadedKey(key);
+  }, [key]);
 
-  const isFirstRender = useRef(true);
   useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      return;
-    }
-    localStorage.setItem(key, JSON.stringify(state));
-  }, [key, state]);
+    if (!hydrated) return;
+    try {
+      localStorage.setItem(key, JSON.stringify(state));
+    } catch {}
+  }, [key, state, hydrated]);
 
-  return [state, setState];
+  return [state, setState, hydrated];
 }

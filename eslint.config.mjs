@@ -13,7 +13,7 @@ const rulesWithoutReact = Object.fromEntries(
 );
 
 const config = [
-  { ignores: [".checks/**"] },
+  { ignores: [".checks/**", "coverage/**"] },
   { ...baseRest, rules: rulesWithoutReact },
   ...nextRest,
   ...nextTS,
