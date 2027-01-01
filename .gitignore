@@ -2,6 +2,7 @@ pnpm-workspace.yaml
 .next
 node_modules/
 .checks/
+coverage/
 tsconfig.tsbuildinfo
 *.tsbuildinfo
 .env
