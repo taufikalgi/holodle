@@ -33,7 +33,7 @@ const emptyRound: DailyState = {
 const emptyStats: DailyStreakStats = { streak: 0, bestStreak: 0, totalPlayed: 0, totalWon: 0, lastPlayedDate: undefined };
 
 export function useAvatarDailyRound() {
-  const [state, setState] = useLocalStorageState<DailyState>(ROUND_KEY, emptyRound, (d) =>
+  const [state, setState, storeHydrated] = useLocalStorageState<DailyState>(ROUND_KEY, emptyRound, (d) =>
     isValidDailyState(d, getDateString())
   );
   const { stats, streakResetToast, dismissStreakResetPopup, recordDailyGameOver } =
@@ -45,7 +45,7 @@ export function useAvatarDailyRound() {
     bestStreak: stats.bestStreak,
     lastPlayedDate: stats.lastPlayedDate,
   });
-  const [roundStatus, setRoundStatus] = useState<RoundStatus>(state.talent ? "ready" : "loading");
+  const [roundStatus, setRoundStatus] = useState<RoundStatus>("loading");
   const [roundError, setRoundError] = useState("");
   const hasStoredRound = Boolean(state.talent);
   const { validTalents, poolStatus, poolError, retry: retryPool } = useAvatarTalentPool();
@@ -104,10 +104,16 @@ export function useAvatarDailyRound() {
   }, [poolStatus, retryPool, loadRound, validTalents]);
 
   useEffect(() => {
-    if (hasStoredRound) return;
+    if (!storeHydrated || !hasStoredRound) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- mark a hydrated stored round ready without a separate status state source
+    setRoundStatus("ready");
+  }, [storeHydrated, hasStoredRound]);
+
+  useEffect(() => {
+    if (!storeHydrated || hasStoredRound) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- pool loader effect kicks off the async round fetch
     if (poolStatus === "ready") void loadRound(validTalents);
-  }, [hasStoredRound, poolStatus, validTalents, loadRound]);
+  }, [storeHydrated, hasStoredRound, poolStatus, validTalents, loadRound]);
 
   const poolFailed = !hasStoredRound && poolStatus === "error";
   const resolvedRoundStatus: RoundStatus =
