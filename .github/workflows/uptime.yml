@@ -1,0 +1,47 @@
+name: Uptime
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check site and API health
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          failed=0
+          check() {
+            name="$1"
+            url="$2"
+            code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 --retry 2 --retry-delay 3 "$url" || true)"
+            if [ "$code" = "200" ]; then
+              echo "$name: $code"
+            else
+              echo "::error::$name returned $code"
+              failed=1
+            fi
+          }
+          check "staging site" "https://dev-holodle.taufikalgi.dev/"
+          check "staging API ready" "https://api-staging-holodle.taufikalgi.dev/ready"
+          check "production site" "https://holodle.xyz/"
+          check "production API ready" "https://api.holodle.xyz/ready"
+          issue="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "Uptime check failed in:title" --json number -q '.[0].number // ""')"
+          if [ "$failed" -ne 0 ]; then
+            if [ -z "$issue" ]; then
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "Uptime check failed" --body "Scheduled health check failed at $(date -u +%FT%TZ). See workflow run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            fi
+            exit 1
+          fi
+          if [ -n "$issue" ]; then
+            gh issue close --repo "$GITHUB_REPOSITORY" "$issue" --comment "Recovered: site and API health checks pass as of $(date -u +%FT%TZ)."
+          fi

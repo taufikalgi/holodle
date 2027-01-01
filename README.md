@@ -24,7 +24,7 @@ A collection of daily and endless guessing games for Hololive talents and songs.
 | Staging (`dev`) | ![staging](https://img.shields.io/website?url=https%3A%2F%2Fdev-holodle.taufikalgi.dev&label=staging) | <https://dev-holodle.taufikalgi.dev> |
 | Production | ![production](https://img.shields.io/website?url=https%3A%2F%2Fholodle.xyz&label=production) | <https://holodle.xyz> |
 
-Test coverage: **65.1%** of lines/statements (`node scripts/run-checks.mjs` under `c8`, 2027-01-01).
+Test coverage: [![coverage](https://github.com/taufikalgi/holodle/raw/badges/coverage.svg)](https://github.com/taufikalgi/holodle/actions/workflows/ci.yml).
 
 ## Tech Stack
 
