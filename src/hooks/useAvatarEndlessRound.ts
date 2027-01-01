@@ -32,12 +32,12 @@ const emptyPersisted: EndlessPersisted = {
 };
 
 export function useAvatarEndlessRound() {
-  const [roundState, setRoundState] = useLocalStorageState<EndlessRoundState>(
+  const [roundState, setRoundState, roundHydrated] = useLocalStorageState<EndlessRoundState>(
     ROUND_KEY,
     emptyRound,
     isValidEndlessRoundState
   );
-  const [persisted, setPersisted] = useLocalStorageState<EndlessPersisted>(
+  const [persisted, setPersisted, persistedHydrated] = useLocalStorageState<EndlessPersisted>(
     STATS_KEY,
     emptyPersisted,
     isValidEndlessPersisted
@@ -62,13 +62,16 @@ export function useAvatarEndlessRound() {
       },
     }));
   }, [serverEndless, setPersisted]);
-  const [roundStatus, setRoundStatus] = useState<RoundStatus>(
-    roundState.round ? "ready" : "loading"
-  );
+  const [roundStatus, setRoundStatus] = useState<RoundStatus>("loading");
   const [roundError, setRoundError] = useState("");
   const hasStoredRound = Boolean(roundState.round);
   const { validTalents, poolStatus, poolError, retry: retryPool } = useAvatarTalentPool();
   const recentTalentIdsRef = useRef(persisted.recentTalentIds);
+
+  useEffect(() => {
+    if (!persistedHydrated) return;
+    recentTalentIdsRef.current = persisted.recentTalentIds;
+  }, [persistedHydrated, persisted.recentTalentIds]);
 
   const pool = useMemo(() => {
     const round = roundState.round;
@@ -113,12 +116,16 @@ export function useAvatarEndlessRound() {
   );
 
   useEffect(() => {
-    if (hasStoredRound) return;
+    if (!roundHydrated) return;
+    if (hasStoredRound) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- mark a hydrated stored round ready without a separate status state source
+      setRoundStatus((prev) => (prev === "loading" ? "ready" : prev));
+      return;
+    }
     if (poolStatus === "ready") {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- pool loader effect kicks off the async round fetch
       void startRound(validTalents, recentTalentIdsRef.current);
     }
-  }, [hasStoredRound, poolStatus, validTalents, startRound]);
+  }, [roundHydrated, hasStoredRound, poolStatus, validTalents, startRound]);
 
   const makeGuess = useCallback(
     (talent: Talent) => {
